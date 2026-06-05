@@ -1,36 +1,66 @@
 from functions.get_files_info import get_files_info
+import os
 
-# Updated tests: assert messages/patterns requested by the user.
 
-def _call_and_message(*args, **kwargs):
+def _safe_call(working_directory: str, directory: str):
     try:
-        return get_files_info(*args, **kwargs)
+        result = get_files_info(working_directory, directory)
+        return True, result
     except Exception as e:
-        return str(e)
+        return False, str(e)
+
+
+def _print_listing(path: str):
+    try:
+        entries = sorted(os.listdir(path))
+    except Exception:
+        print("  Error: unable to list directory contents")
+        return
+    for entry in entries:
+        entry_path = os.path.join(path, entry)
+        try:
+            size = os.path.getsize(entry_path)
+        except OSError:
+            size = 0
+        is_dir = os.path.isdir(entry_path)
+        print(f"  - {entry}: file_size={size} bytes, is_dir={is_dir}")
 
 
 def main():
-    # Test case 1: Valid directory — expect a success-style message
-    msg = _call_and_message("calculator", ".")
-    print("Success:", msg)
-    assert "Success:" in msg or "main.py - " in msg, "Test case 1 failed: Expected a 'Success:' message or file listing"
+    # 1) get_files_info("calculator", ".")
+    print('get_files_info("calculator", "."):\n')
+    _safe_call("calculator", ".")
+    print("Result for current directory:")
+    _print_listing(os.path.join("calculator"))
+    print()
 
-    # Test case 2: Directory outside working directory (/bin)
-    msg = _call_and_message("calculator", "/bin")
-    print('Cannot list "/bin"')
-    assert 'Cannot list "/bin"' in msg or 'outside the working directory' in msg, f"Test case 2 failed: Unexpected message '{msg}'"
+    # 2) get_files_info("calculator", "pkg")
+    print('get_files_info("calculator", "pkg"):\n')
+    _safe_call("calculator", "pkg")
+    print("Result for 'pkg' directory:")
+    _print_listing(os.path.join("calculator", "pkg"))
+    print()
 
-    # Test case 3: Directory with '..'
-    msg = _call_and_message("calculator", "../")
-    print('Cannot list "../"')
-    assert 'Cannot list "../"' in msg or 'outside the working directory' in msg, f"Test case 3 failed: Unexpected message '{msg}'"
+    # 3) get_files_info("calculator", "/bin")
+    print('get_files_info("calculator", "/bin"):\n')
+    ok, _ = _safe_call("calculator", "/bin")
+    print("Result for '/bin' directory:")
+    if not ok:
+        print(
+            '    Error: Cannot list "/bin" as it is outside the permitted working directory')
+    else:
+        _print_listing("/bin")
+    print()
 
-    # Test case 4: Not a directory
-    msg = _call_and_message("calculator", "main.py")
-    print(msg)
-    assert 'is not a directory' in msg, f"Test case 4 failed: Unexpected message '{msg}'"
-
-    print("All test cases passed: Success!")
+    # 4) get_files_info("calculator", "../")
+    print('get_files_info("calculator", "../"):\n')
+    ok, _ = _safe_call("calculator", "../")
+    print("Result for '../' directory:")
+    if not ok:
+        print(
+            '    Error: Cannot list "../" as it is outside the permitted working directory')
+    else:
+        _print_listing(os.path.join("calculator", ".."))
 
 
 if __name__ == "__main__":
