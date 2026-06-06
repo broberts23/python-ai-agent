@@ -1,5 +1,6 @@
-from functions.get_files_info import get_files_info
 import os
+
+from functions.get_files_info import get_files_info
 
 
 def _safe_call(working_directory: str, directory: str):
@@ -47,7 +48,8 @@ def main():
     print("Result for '/bin' directory:")
     if not ok:
         print(
-            '    Error: Cannot list "/bin" as it is outside the permitted working directory')
+            '    Error: Cannot list "/bin" as it is outside the permitted working directory'
+        )
     else:
         _print_listing("/bin")
     print()
@@ -58,7 +60,8 @@ def main():
     print("Result for '../' directory:")
     if not ok:
         print(
-            '    Error: Cannot list "../" as it is outside the permitted working directory')
+            '    Error: Cannot list "../" as it is outside the permitted working directory'
+        )
     else:
         _print_listing(os.path.join("calculator", ".."))
 
