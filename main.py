@@ -44,29 +44,33 @@ def main():
         if response.candidates and response.candidates[0].content is not None:
             messages.append(response.candidates[0].content)
 
+        function_results: list[types.Part] = []
         for function_call in response.function_calls:
-            call_args = dict(function_call.args or {})
-            if function_call.name == "get_files_info":
-                call_args.setdefault("directory", ".")
-            print(f"Calling function: {function_call.name}({call_args})")
+            function_call_result = call_function(function_call, verbose=args.verbose)
 
-            function_result = call_function(
-                function_name=function_call.name,
-                function_args=call_args,
-                working_directory=".",
-            )
-
-            messages.append(
-                types.Content(
-                    role="tool",
-                    parts=[
-                        types.Part.from_function_response(
-                            name=function_call.name,
-                            response={"result": function_result},
-                        )
-                    ],
+            if not function_call_result.parts:
+                raise RuntimeError(
+                    f"Function call {function_call.name} returned no parts"
                 )
-            )
+            if function_call_result.parts[0].function_response is None:
+                raise RuntimeError(
+                    f"Function call {function_call.name} returned no function_response"
+                )
+            if function_call_result.parts[0].function_response.response is None:
+                raise RuntimeError(
+                    f"Function call {function_call.name} returned a None response payload"
+                )
+
+            function_results.append(function_call_result.parts[0])
+
+            if args.verbose:
+                print(
+                    f"-> {function_call_result.parts[0].function_response.response}"
+                )
+
+        messages.append(
+            types.Content(role="tool", parts=function_results)
+        )
 
         final_response = client.models.generate_content(
             model=model,

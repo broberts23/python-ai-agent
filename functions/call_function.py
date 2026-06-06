@@ -1,4 +1,4 @@
-from typing import Any
+from collections.abc import Callable
 
 from google.genai import types
 
@@ -16,22 +16,56 @@ available_functions = types.Tool(
     ],
 )
 
+function_map: dict[str, Callable[..., str]] = {
+    "get_file_content": get_file_content,
+    "get_files_info": get_files_info,
+    "run_python_file": run_python_file,
+    "write_file": write_file,
+}
+
 
 def call_function(
-    function_name: str,
-    function_args: dict[str, Any] | None,
-    working_directory: str = ".",
-) -> str:
-    """Execute a supported function call and return its text result."""
-    args = function_args or {}
+    function_call: types.FunctionCall, verbose: bool = False
+) -> types.Content:
+    """Dispatch a Gemini function call to the matching local function.
 
-    try:
-        if function_name == "get_files_info":
-            directory = args.get("directory", ".")
-            return get_files_info(
-                working_directory=working_directory, directory=directory
+    Args:
+        function_call: The Gemini-provided function call (name + args).
+        verbose: When True, also print the raw args dict.
+
+    Returns:
+        A ``types.Content`` payload suitable for appending to the chat
+        history as a tool response.
+    """
+    if verbose:
+        print(f"Calling function: {function_call.name}({function_call.args})")
+    else:
+        print(f" - Calling function: {function_call.name}")
+
+    function_name = function_call.name or ""
+    args = dict(function_call.args) if function_call.args else {}
+    args["working_directory"] = "./calculator"
+
+    if function_name not in function_map:
+        return types.Content(
+            role="tool",
+            parts=[
+                types.Part.from_function_response(
+                    name=function_name,
+                    response={"error": f"Unknown function: {function_name}"},
+                )
+            ],
+        )
+
+    function = function_map[function_name]
+    function_result = function(**args)
+
+    return types.Content(
+        role="tool",
+        parts=[
+            types.Part.from_function_response(
+                name=function_name,
+                response={"result": function_result},
             )
-
-        return f'Error: Unknown function "{function_name}"'
-    except Exception as e:
-        return f"Error: {e}"
+        ],
+    )

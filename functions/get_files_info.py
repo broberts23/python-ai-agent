@@ -22,10 +22,10 @@ def get_files_info(working_directory: str, directory: str = ".") -> str:
     target_directory = os.path.normpath(os.path.join(working_directory, directory))
 
     if os.path.commonpath([working_directory, target_directory]) != working_directory:
-        raise ValueError("Directory is outside the working directory")
+        return f'Error: Cannot list "{directory}" as it is outside the permitted working directory'
 
     if not os.path.isdir(target_directory):
-        raise ValueError(f'Error: "{target_directory}" is not a directory')
+        return f'Error: "{target_directory}" is not a directory'
 
     try:
         files_info = []
